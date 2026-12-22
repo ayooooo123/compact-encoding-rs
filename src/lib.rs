@@ -6,9 +6,6 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV
 
 pub use bytes::Bytes;
 
-pub mod hypercore;
-pub mod protomux;
-
 /// The JS library refuses arrays longer than this on decode.
 pub const MAX_ARRAY_DECODE: u64 = 0x100000;
 

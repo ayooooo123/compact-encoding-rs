@@ -1,9 +1,6 @@
-//! Golden fixtures from `fixtures/gen` (npm compact-encoding, hypercore,
-//! protomux): every case must decode to the JS value and re-encode to the
-//! identical bytes.
+//! Golden fixtures from `fixtures/gen` (npm compact-encoding): every case must
+//! decode to the JS value and re-encode to the identical bytes.
 
-use super::hypercore::*;
-use super::protomux::*;
 use super::*;
 use serde_json::{Value, json};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
@@ -53,74 +50,6 @@ impl<T: ToJson> ToJson for Option<T> {
         self.as_ref().map_or(Value::Null, ToJson::json)
     }
 }
-impl ToJson for HashAlgo {
-    fn json(&self) -> Value {
-        json!("blake2b")
-    }
-}
-impl ToJson for SignatureAlgo {
-    fn json(&self) -> Value {
-        json!("ed25519")
-    }
-}
-
-macro_rules! struct_json {
-    ($t:ty { $($field:ident => $name:literal),+ }) => {
-        impl ToJson for $t {
-            fn json(&self) -> Value {
-                let mut m = serde_json::Map::new();
-                $(m.insert($name.into(), self.$field.json());)+
-                Value::Object(m)
-            }
-        }
-    };
-}
-
-struct_json!(Signer { signature => "signature", namespace => "namespace", public_key => "publicKey" });
-struct_json!(Prologue { hash => "hash", length => "length" });
-struct_json!(Manifest {
-    version => "version", hash => "hash", allow_patch => "allowPatch", quorum => "quorum",
-    signers => "signers", prologue => "prologue", linked => "linked", user_data => "userData"
-});
-struct_json!(Node { index => "index", size => "size", hash => "hash" });
-struct_json!(Handshake { seeks => "seeks", capability => "capability" });
-struct_json!(RequestBlock { index => "index", nodes => "nodes" });
-struct_json!(RequestSeek { bytes => "bytes", padding => "padding" });
-struct_json!(RequestUpgrade { start => "start", length => "length" });
-struct_json!(Request {
-    id => "id", fork => "fork", block => "block", hash => "hash", seek => "seek",
-    upgrade => "upgrade", manifest => "manifest", priority => "priority"
-});
-struct_json!(Cancel { request => "request" });
-struct_json!(DataBlock { index => "index", value => "value", nodes => "nodes" });
-struct_json!(DataHash { index => "index", nodes => "nodes" });
-struct_json!(DataSeek { bytes => "bytes", nodes => "nodes" });
-struct_json!(DataUpgrade {
-    start => "start", length => "length", nodes => "nodes",
-    additional_nodes => "additionalNodes", signature => "signature"
-});
-struct_json!(Data {
-    request => "request", fork => "fork", block => "block", hash => "hash", seek => "seek",
-    upgrade => "upgrade", manifest => "manifest"
-});
-struct_json!(NoData { request => "request", reason => "reason" });
-struct_json!(Want { start => "start", length => "length", any => "any" });
-struct_json!(Range { drop => "drop", start => "start", length => "length" });
-struct_json!(Bitfield { start => "start", bitfield => "bitfield" });
-struct_json!(Sync {
-    fork => "fork", length => "length", remote_length => "remoteLength",
-    can_upgrade => "canUpgrade", uploading => "uploading", downloading => "downloading",
-    has_manifest => "hasManifest", allow_push => "allowPush"
-});
-struct_json!(ReorgHint { from => "from", to => "to", ancestors => "ancestors" });
-struct_json!(Extension { name => "name", message => "message" });
-struct_json!(MultisigInput { signer => "signer", signature => "signature", patch => "patch" });
-struct_json!(PatchV0 { start => "start", length => "length", nodes => "nodes" });
-struct_json!(MultisigInputV0 { signer => "signer", signature => "signature", patch => "patch" });
-struct_json!(MultiSignatureV1 { proofs => "proofs", patch => "patch" });
-struct_json!(MultiSignatureV0 { proofs => "proofs", patch => "patch" });
-struct_json!(Open { local_id => "localId", protocol => "protocol", id => "id", handshake => "handshake" });
-struct_json!(ChannelRef { id => "id" });
 
 /// Node prints IPv6 as eight unpadded lowercase groups, never compressed.
 fn ipv6_json(ip: &Ipv6Addr) -> Value {
@@ -232,22 +161,6 @@ fn run(codec: &str, bytes: &[u8]) -> (Value, Vec<u8>) {
         "ipv6Address" => prim!(ipv6_address, ipv6_address, |a: &std::net::SocketAddrV6| {
             json!({ "host": ipv6_json(a.ip()), "family": 6, "port": a.port() })
         }),
-        "manifest" => codec_case::<Manifest>(bytes),
-        "handshake" => codec_case::<Handshake>(bytes),
-        "request" => codec_case::<Request>(bytes),
-        "cancel" => codec_case::<Cancel>(bytes),
-        "data" => codec_case::<Data>(bytes),
-        "noData" => codec_case::<NoData>(bytes),
-        "want" | "unwant" => codec_case::<Want>(bytes),
-        "range" => codec_case::<Range>(bytes),
-        "bitfield" => codec_case::<Bitfield>(bytes),
-        "sync" => codec_case::<Sync>(bytes),
-        "reorgHint" => codec_case::<ReorgHint>(bytes),
-        "extension" => codec_case::<Extension>(bytes),
-        "multiSignature" => codec_case::<MultiSignatureV1>(bytes),
-        "multiSignaturev0" => codec_case::<MultiSignatureV0>(bytes),
-        "protomuxOpen" => codec_case::<Open>(bytes),
-        "protomuxChannelRef" => codec_case::<ChannelRef>(bytes),
         other => panic!("fixture codec without a Rust mapping: {other}"),
     }
 }
@@ -270,7 +183,7 @@ fn same(a: &Value, b: &Value) -> bool {
 fn golden_fixtures_round_trip() {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("../fixtures/golden.json")).expect("fixture json");
-    assert!(cases.len() > 200);
+    assert!(cases.len() > 150);
     for case in &cases {
         let codec = case["codec"].as_str().unwrap();
         let bytes = unhex(case["hex"].as_str().unwrap());
@@ -295,21 +208,26 @@ fn truncated_input_is_an_error_not_a_panic() {
             .is_err()
     );
     let cases: Vec<Value> = serde_json::from_str(include_str!("../fixtures/golden.json")).unwrap();
-    for case in cases.iter().filter(|c| {
-        ["manifest", "request", "data", "multiSignature"].contains(&c["codec"].as_str().unwrap())
-    }) {
+    let mut cuts = 0;
+    for case in &cases {
         let bytes = unhex(case["hex"].as_str().unwrap());
         for cut in 0..bytes.len() {
-            let prefix = Bytes::copy_from_slice(&bytes[..cut]);
+            let mut r = reader(&bytes[..cut]);
             let failed = match case["codec"].as_str().unwrap() {
-                "manifest" => decode::<Manifest>(prefix).is_err(),
-                "request" => decode::<Request>(prefix).is_err(),
-                "data" => decode::<Data>(prefix).is_err(),
-                _ => decode::<MultiSignatureV1>(prefix).is_err(),
+                "uint" => r.uint().is_err(),
+                "buffer" => r.buffer().is_err(),
+                "string" => r.string().is_err(),
+                "uint32array" => r.uint32array().is_err(),
+                "array(string)" => r.array::<String>().is_err(),
+                "frame(string)" => r.frame::<String>().is_err(),
+                "ipAddress" => r.ip_address().is_err(),
+                _ => break,
             };
             assert!(failed, "{} decoded from a {cut}-byte prefix", case["codec"]);
+            cuts += 1;
         }
     }
+    assert!(cuts > 100);
 }
 
 #[test]
