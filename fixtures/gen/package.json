@@ -6,8 +6,6 @@
     "gen": "node gen.js > ../golden.json"
   },
   "dependencies": {
-    "compact-encoding": "3.5.2",
-    "hypercore": "11.40.3",
-    "protomux": "3.13.0"
+    "compact-encoding": "3.5.2"
   }
 }

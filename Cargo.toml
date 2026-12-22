@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-description = "Wire-compatible Rust port of the compact-encoding primitives plus the Hypercore and Protomux message codecs"
-keywords = ["hypercore", "protomux", "encoding", "holepunch"]
+description = "Wire-compatible Rust port of the compact-encoding primitives"
+keywords = ["compact-encoding", "encoding", "holepunch"]
 categories = ["encoding", "network-programming"]
 
 [lib]
